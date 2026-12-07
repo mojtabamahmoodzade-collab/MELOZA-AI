@@ -1,33 +1,69 @@
 
-      - name: Extract Android Project
+name: MELOZA ZIP Extractor
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
+      - name: Extract MELOZA App
         run: |
-          mkdir -p extracted
+          APP="MELOZA-AI-2.1-FIXED.zip"
 
-          ZIP="./MELOZA-AI-2.1-FIXED.zip"
-
-          if [ ! -f "$ZIP" ]; then
-            echo "MELOZA-AI-2.1-FIXED.zip not found"
-            ls -la
+          if [ ! -f "$APP" ]; then
+            echo "ERROR: $APP not found"
+            find . -type f -name "*.zip"
             exit 1
           fi
 
-          unzip -oq "$ZIP" -d extracted
+          mkdir -p extracted-app
+          unzip -oq "$APP" -d extracted-app
 
-          PROJECT=$(find extracted \
-            -type f \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -print -quit)
-
-          if [ -z "$PROJECT" ]; then
-            echo "Android project not found in application ZIP"
-            find extracted -maxdepth 4 -type f | head -100
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
+          echo "APP EXTRACTED SUCCESSFULLY"
 
       - name: Extract Free Engine
         run: |
+          ENGINE="MELOZA-FREE-ENGINE.zip"
+
+          if [ ! -f "$ENGINE" ]; then
+            echo "ERROR: $ENGINE not found"
+            find . -type f -name "*.zip"
+            exit 1
+          fi
+
           mkdir -p free-engine
-          unzip -oq MELOZA-FREE-ENGINE.zip -d free-engine
-          echo "Free engine extracted successfully"
+          unzip -oq "$ENGINE" -d free-engine
+
+          echo "ENGINE EXTRACTED SUCCESSFULLY"
+
+      - name: Save Files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add extracted-app free-engine
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract MELOZA application and free engine"
+            git push
+          else
+            echo "No new files to save"
+          fi
+
+      - name: Show Result
+        run: |
+          echo "MELOZA EXTRACTION COMPLETED"
+          echo "Application: extracted-app"
+          echo "Free Engine: free-engine"
