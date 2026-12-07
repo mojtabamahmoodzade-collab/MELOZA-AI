@@ -15,24 +15,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Find ZIP files
+        run: |
+          echo "ZIP FILES:"
+          find . -type f -iname "*.zip"
+
       - name: Extract application
         run: |
-          mkdir -p /tmp/meloza-app
-          unzip -oq MELOZA-AI-2.1-FIXED.zip -d /tmp/meloza-app
+          APP=$(find . -maxdepth 2 -type f -iname "MELOZA-AI-2.1-FIXED.zip" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "Application ZIP not found"
+            exit 1
+          fi
           mkdir -p extracted-app
-          cp -R /tmp/meloza-app/. extracted-app/
+          unzip -oq "$APP" -d extracted-app
 
       - name: Extract free engine
         run: |
-          mkdir -p /tmp/meloza-engine
-          unzip -oq MELOZA-FREE-ENGINE.zip -d /tmp/meloza-engine
+          ENGINE=$(find . -maxdepth 3 -type f -iname "MELOZA-FREE-ENGINE.zip" | head -n 1)
+          if [ -z "$ENGINE" ]; then
+            echo "Free engine ZIP not found"
+            exit 1
+          fi
           mkdir -p free-engine
-          cp -R /tmp/meloza-engine/. free-engine/
+          unzip -oq "$ENGINE" -d free-engine
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add extracted-app free-engine
-          git commit -m "Extract MELOZA app and free engine" || echo "No changes"
+          git commit -m "Extract MELOZA files" || echo "No changes"
           git push
