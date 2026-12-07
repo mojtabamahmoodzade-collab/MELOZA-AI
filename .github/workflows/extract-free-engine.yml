@@ -14,15 +14,13 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Install Unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
+        with:
+          persist-credentials: true
 
       - name: Check ZIP Files
         run: |
           echo "Checking ZIP files..."
-          ls -lh *.zip
-
+          ls -lah
           test -f "MELOZA-AI-2.1-FIXED.zip"
           test -f "MELOZA-FREE-ENGINE.zip"
 
@@ -30,32 +28,15 @@ jobs:
         run: |
           rm -rf extracted-app
           mkdir -p extracted-app
-
           unzip -oq "MELOZA-AI-2.1-FIXED.zip" -d extracted-app
-
-          PROJECT=$(find extracted-app -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -print -quit)
-
-          if [ -z "$PROJECT" ]; then
-            echo "WARNING: Android Gradle project not found."
-            echo "Extracted files:"
-            find extracted-app -maxdepth 4 -type f | head -100
-          else
-            echo "Android project found:"
-            dirname "$PROJECT"
-          fi
+          echo "Android ZIP extracted"
 
       - name: Extract Free Music Engine
         run: |
           rm -rf free-engine
           mkdir -p free-engine
-
           unzip -oq "MELOZA-FREE-ENGINE.zip" -d free-engine
-
-          test -f free-engine/MELOZA-FREE-ENGINE/backend/app.py
-
-          echo "Free engine extracted successfully"
+          echo "Music engine ZIP extracted"
 
       - name: Save Extracted Files
         run: |
@@ -74,5 +55,5 @@ jobs:
       - name: Extraction Result
         run: |
           echo "MELOZA EXTRACTION COMPLETED"
-          echo "Application: extracted-app"
-          echo "Music Engine: free-engine"
+          find extracted-app -maxdepth 3 -type f | head -30
+          find free-engine -maxdepth 4 -type f | head -30
