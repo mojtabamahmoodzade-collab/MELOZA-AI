@@ -41,6 +41,10 @@ jobs:
             - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+                  WRAPPER=$(find "$PROJECT_DIR" -path '*/gradle/wrapper/gradle-wrapper.properties' -print -quit)
+          if [ -n "$WRAPPER" ]; then
+            sed -i 's/gradle-8.7-/gradle-8.9-/' "$WRAPPER"
+          fi
           gradle-version: "8.9"
 
       - name: Build APK
