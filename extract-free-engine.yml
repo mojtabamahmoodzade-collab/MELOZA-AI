@@ -1,0 +1,50 @@
+
+name: Extract MELOZA Free Engine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          ZIP_FILE="MELOZA-FREE-ENGINE.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ZIP file not found: $ZIP_FILE"
+            echo "Available ZIP files:"
+            find . -maxdepth 1 -iname "*.zip"
+            exit 1
+          fi
+
+          mkdir -p /tmp/meloza-extract
+          unzip -oq "$ZIP_FILE" -d /tmp/meloza-extract
+
+          mkdir -p free-engine
+
+          if [ -d "/tmp/meloza-extract/MELOZA-FREE-ENGINE" ]; then
+            cp -R /tmp/meloza-extract/MELOZA-FREE-ENGINE/. free-engine/
+          else
+            cp -R /tmp/meloza-extract/. free-engine/
+          fi
+
+      - name: Save extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add free-engine
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract MELOZA Free Engine 1.0"
+            git push
+          else
+            echo "No new files to commit"
+          fi
