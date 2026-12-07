@@ -56,7 +56,11 @@ jobs:
           else
             gradle assembleDebug
           fi
+          WRAPPER_PROPERTIES="$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
 
+          if [ -f "$WRAPPER_PROPERTIES" ]; then
+            sed -i 's/gradle-[0-9][0-9.]*-/gradle-8.9-/' "$WRAPPER_PROPERTIES"
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
