@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,12 +21,18 @@ jobs:
       - name: Extract MELOZA ZIP
         run: |
           unzip -o MELOZA_AI_GitHub_Ready.zip -d extracted
+
           SETTINGS_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+
           if [ -z "$SETTINGS_FILE" ]; then
             echo "settings.gradle.kts not found"
             exit 1
           fi
-          echo "PROJECT_DIR=$(dirname "$SETTINGS_FILE")" >> "$GITHUB_ENV"
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -32,38 +41,40 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-            - name: Set up Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-                  WRAPPER=$(find "$PROJECT_DIR" -path '*/gradle/wrapper/gradle-wrapper.properties' -print -quit)
-          if [ -n "$WRAPPER" ]; then
-            sed -i 's/gradle-8.7-/gradle-8.9-/' "$WRAPPER"
-          fi
           gradle-version: "8.9"
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
-          WRAPPER_PROPERTIES="$PROJECT_DIR/gradle/wrapper/gradle-wrapper.properties"
 
-          if [ -f "$WRAPPER_PROPERTIES" ]; then
-            sed -i 's/gradle-[0-9][0-9.]*-/gradle-8.9-/' "$WRAPPER_PROPERTIES"
+          WRAPPER="gradle/wrapper/gradle-wrapper.properties"
+
+          if [ -f "$WRAPPER" ]; then
+            sed -i 's#^distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-all.zip#' "$WRAPPER"
+            cat "$WRAPPER"
+          else
+            echo "Gradle wrapper not found"
+            exit 1
           fi
+
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MELOZA-AI-APK
           path: "extracted/**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
+          retention-days: 7
+
