@@ -25,20 +25,20 @@ jobs:
       - name: Extract MELOZA ZIP
         run: |
           set -e
-
           unzip -o MELOZA_AI_GitHub_Ready.zip -d extracted
 
-          SETTINGS_FILE=$(find extracted -name settings.gradle.kts -print -quit)
+          SETTINGS=$(find extracted -name settings.gradle.kts -print -quit)
 
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle.kts not found"
+          if [ -z "$SETTINGS" ]; then
+            echo "Project settings not found"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          echo "Project directory: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -46,41 +46,38 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Prepare Android SDK
+      - name: Install Android SDK
         run: |
           set -e
 
-          mkdir -p "$ANDROID_HOME"
-
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager 2>/dev/null \
-            | sort -V | tail -n 1)
+            -name sdkmanager -type f | sort -V | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
+            echo "SDK manager not found"
             exit 1
           fi
 
-          echo "Using: $SDKMANAGER"
-
-          "$SDKMANAGER" --version
-
-          set +o pipefail
-          yes | "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" --licenses || true
-          set -o pipefail
+          yes | "$SDKMANAGER" --licenses || true
 
           "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" \
-            --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+      - name: Install Gradle 8.9
+        run: |
+          set -e
+
+          cd "$RUNNER_TEMP"
+
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip
+
+          unzip -q gradle-8.9-bin.zip
+
+          echo "$RUNNER_TEMP/gradle-8.9/bin" >> "$GITHUB_PATH"
+
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --version
 
       - name: Build APK
         run: |
@@ -88,22 +85,7 @@ jobs:
 
           cd "$PROJECT_DIR"
 
-          WRAPPER="gradle/wrapper/gradle-wrapper.properties"
-
-          if [ ! -f "$WRAPPER" ]; then
-            echo "ERROR: Gradle wrapper properties not found"
-            exit 1
-          fi
-
-          sed -i \
-            's#^distributionUrl=.*#distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-all.zip#' \
-            "$WRAPPER"
-
-          cat "$WRAPPER"
-
-          chmod +x gradlew
-
-          ./gradlew --no-daemon assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
