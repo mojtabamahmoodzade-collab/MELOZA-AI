@@ -1,0 +1,38 @@
+
+name: Extract MELOZA ZIP Files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract application
+        run: |
+          mkdir -p /tmp/meloza-app
+          unzip -oq MELOZA-AI-2.1-FIXED.zip -d /tmp/meloza-app
+          mkdir -p extracted-app
+          cp -R /tmp/meloza-app/. extracted-app/
+
+      - name: Extract free engine
+        run: |
+          mkdir -p /tmp/meloza-engine
+          unzip -oq MELOZA-FREE-ENGINE.zip -d /tmp/meloza-engine
+          mkdir -p free-engine
+          cp -R /tmp/meloza-engine/. free-engine/
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add extracted-app free-engine
+          git commit -m "Extract MELOZA app and free engine" || echo "No changes"
+          git push
