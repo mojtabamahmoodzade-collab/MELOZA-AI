@@ -43,9 +43,7 @@ jobs:
         run: |
           mkdir -p extracted-app
 
-          unzip -oq \
-            MELOZA-AI-2.2.0-SOURCE.zip \
-            -d extracted-app
+          unzip -oq MELOZA-AI-2.2.0-SOURCE.zip -d extracted-app
 
           PROJECT=$(find extracted-app \
             -type f \
@@ -63,11 +61,7 @@ jobs:
       - name: Extract Free Music Engine
         run: |
           mkdir -p free-engine
-
-          unzip -oq \
-            MELOZA-FREE-ENGINE.zip \
-            -d free-engine
-
+          unzip -oq MELOZA-FREE-ENGINE.zip -d free-engine
           echo "Free engine extracted"
 
       - name: Check Android Project
