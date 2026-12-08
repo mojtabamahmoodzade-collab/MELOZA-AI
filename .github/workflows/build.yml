@@ -1,5 +1,5 @@
 
-name: MELOZA Android Build
+name: MELOZA Android APK Builder
 
 on:
   workflow_dispatch:
@@ -14,54 +14,125 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check Android SDK
+        run: |
+          echo "Checking Android SDK..."
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+          if [ ! -d "$ANDROID_HOME" ]; then
+            echo "Android SDK not found"
+            exit 1
+          fi
+
+          echo "Installed Android platforms:"
+          ls -la "$ANDROID_HOME/platforms" || true
+
+          echo "Installed build tools:"
+          ls -la "$ANDROID_HOME/build-tools" || true
 
       - name: Install Unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extract Android Project
         run: |
-          mkdir -p extracted
-          unzip -oq MELOZA-AI-2.1-FIXED.zip -d extracted
+          sudo apt-get update
+          sudo apt-get install -y unzip
 
-          PROJECT=$(find extracted -type f \
+      - name: Check ZIP Files
+        run: |
+          echo "Checking project ZIP files..."
+
+          ls -lh
+
+          test -f "MELOZA-AI-2.1-FIXED.zip"
+          test -f "MELOZA-FREE-ENGINE.zip"
+
+      - name: Extract Android Application
+        run: |
+          mkdir -p extracted-app
+
+          unzip -oq \
+            "MELOZA-AI-2.1-FIXED.zip" \
+            -d extracted-app
+
+          PROJECT=$(find extracted-app \
+            -type f \
             \( -name settings.gradle.kts -o -name settings.gradle \) \
             -print -quit)
 
           if [ -z "$PROJECT" ]; then
-            echo "Android project not found"
-            find extracted -maxdepth 4 -type f | head -100
+            echo "Android project not found!"
+            find extracted-app -maxdepth 5 -type f | head -100
             exit 1
           fi
 
-          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
+          PROJECT_DIR=$(dirname "$PROJECT")
 
-      - name: Extract Free Engine
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
+
+      - name: Extract Free Music Engine
         run: |
           mkdir -p free-engine
-          unzip -oq MELOZA-FREE-ENGINE.zip -d free-engine
 
-      - name: Grant Gradle Permission
-        run: chmod +x "$PROJECT_DIR/gradlew"
+          unzip -oq \
+            "MELOZA-FREE-ENGINE.zip" \
+            -d free-engine
 
-      - name: Build APK
+          echo "Free engine extracted successfully"
+
+      - name: Check Gradle Wrapper
+        run: |
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "Gradle wrapper not found!"
+            find "$PROJECT_DIR" -maxdepth 3 -type f
+            exit 1
+          fi
+
+          chmod +x "$PROJECT_DIR/gradlew"
+
+      - name: Build MELOZA APK
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK
+          ./gradlew \
+            assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      - name: Find APK
+        run: |
+          echo "Searching for APK..."
+
+          find "$PROJECT_DIR" \
+            -type f \
+            -name "*.apk"
+
+          if ! find "$PROJECT_DIR" \
+            -type f \
+            -path "*/build/outputs/apk/debug/*.apk" \
+            | grep -q .; then
+            echo "APK file not found!"
+            exit 1
+          fi
+
+      - name: Upload MELOZA APK
         uses: actions/upload-artifact@v4
         with:
-          name: MELOZA-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          name: MELOZA-ANDROID-APK
+          path: ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
