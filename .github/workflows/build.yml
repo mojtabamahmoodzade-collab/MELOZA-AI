@@ -28,25 +28,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Check ZIP Files
         run: |
-          echo "Checking MELOZA ZIP files..."
-          ls -lh
-
-          test -f "MELOZA-AI-2.1-FIXED.zip"
+          test -f "MELOZA-AI-2.2.0-SOURCE.zip"
           test -f "MELOZA-FREE-ENGINE.zip"
+          echo "MELOZA ZIP files found"
 
       - name: Extract Android Application
         run: |
           mkdir -p extracted-app
 
           unzip -oq \
-            MELOZA-AI-2.1-FIXED.zip \
+            MELOZA-AI-2.2.0-SOURCE.zip \
             -d extracted-app
 
           PROJECT=$(find extracted-app \
@@ -55,17 +53,12 @@ jobs:
             -print -quit)
 
           if [ -z "$PROJECT" ]; then
-            echo "Android project not found!"
-            find extracted-app -maxdepth 5 -type f
+            echo "Android project not found"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-          echo "Android project found:"
-          echo "$PROJECT_DIR"
 
       - name: Extract Free Music Engine
         run: |
@@ -75,12 +68,10 @@ jobs:
             MELOZA-FREE-ENGINE.zip \
             -d free-engine
 
-          echo "Music engine extracted successfully"
+          echo "Free engine extracted"
 
       - name: Check Android Project
         run: |
-          echo "Checking project files..."
-
           ls -la "$PROJECT_DIR"
           ls -la "$PROJECT_DIR/app"
 
@@ -97,19 +88,13 @@ jobs:
 
       - name: Find APK
         run: |
-          echo "Searching for APK..."
-
-          find "$PROJECT_DIR" \
-            -type f \
-            -name "*.apk"
-
           APK=$(find "$PROJECT_DIR" \
             -type f \
             -path "*/build/outputs/apk/debug/*.apk" \
             -print -quit)
 
           if [ -z "$APK" ]; then
-            echo "APK not found!"
+            echo "APK not found"
             exit 1
           fi
 
@@ -118,7 +103,7 @@ jobs:
       - name: Upload MELOZA APK
         uses: actions/upload-artifact@v4
         with:
-          name: MELOZA-ANDROID-APK
+          name: MELOZA-2.2.0-ANDROID-APK
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
