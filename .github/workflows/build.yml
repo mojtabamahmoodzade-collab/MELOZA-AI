@@ -28,31 +28,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Android SDK
-        run: |
-          echo "Checking Android SDK..."
-          echo "ANDROID_HOME=$ANDROID_HOME"
-
-          if [ ! -d "$ANDROID_HOME" ]; then
-            echo "Android SDK not found"
-            exit 1
-          fi
-
-          echo "Installed Android platforms:"
-          ls -la "$ANDROID_HOME/platforms" || true
-
-          echo "Installed build tools:"
-          ls -la "$ANDROID_HOME/build-tools" || true
-
-      - name: Install Unzip
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Check ZIP Files
         run: |
-          echo "Checking project ZIP files..."
-
+          echo "Checking MELOZA ZIP files..."
           ls -lh
 
           test -f "MELOZA-AI-2.1-FIXED.zip"
@@ -63,7 +46,7 @@ jobs:
           mkdir -p extracted-app
 
           unzip -oq \
-            "MELOZA-AI-2.1-FIXED.zip" \
+            MELOZA-AI-2.1-FIXED.zip \
             -d extracted-app
 
           PROJECT=$(find extracted-app \
@@ -73,7 +56,7 @@ jobs:
 
           if [ -z "$PROJECT" ]; then
             echo "Android project not found!"
-            find extracted-app -maxdepth 5 -type f | head -100
+            find extracted-app -maxdepth 5 -type f
             exit 1
           fi
 
@@ -89,27 +72,26 @@ jobs:
           mkdir -p free-engine
 
           unzip -oq \
-            "MELOZA-FREE-ENGINE.zip" \
+            MELOZA-FREE-ENGINE.zip \
             -d free-engine
 
-          echo "Free engine extracted successfully"
+          echo "Music engine extracted successfully"
 
-      - name: Check Gradle Wrapper
+      - name: Check Android Project
         run: |
-          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
-            echo "Gradle wrapper not found!"
-            find "$PROJECT_DIR" -maxdepth 3 -type f
-            exit 1
-          fi
+          echo "Checking project files..."
 
-          chmod +x "$PROJECT_DIR/gradlew"
+          ls -la "$PROJECT_DIR"
+          ls -la "$PROJECT_DIR/app"
+
+          test -f "$PROJECT_DIR/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Build MELOZA APK
         run: |
           cd "$PROJECT_DIR"
 
-          ./gradlew \
-            assembleDebug \
+          gradle assembleDebug \
             --no-daemon \
             --stacktrace
 
@@ -121,18 +103,22 @@ jobs:
             -type f \
             -name "*.apk"
 
-          if ! find "$PROJECT_DIR" \
+          APK=$(find "$PROJECT_DIR" \
             -type f \
             -path "*/build/outputs/apk/debug/*.apk" \
-            | grep -q .; then
-            echo "APK file not found!"
+            -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "APK not found!"
             exit 1
           fi
+
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Upload MELOZA APK
         uses: actions/upload-artifact@v4
         with:
           name: MELOZA-ANDROID-APK
-          path: ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 14
