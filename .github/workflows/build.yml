@@ -1,78 +1,67 @@
 
-name: MELOZA ZIP Extractor
+name: MELOZA Android Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  extract:
+  build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Unzip
         run: sudo apt-get update && sudo apt-get install -y unzip
 
-      - name: Check ZIP Files
+      - name: Extract Android Project
         run: |
-          echo "Checking ZIP files..."
-          ls -lh *.zip
+          mkdir -p extracted
+          unzip -oq MELOZA-AI-2.1-FIXED.zip -d extracted
 
-          test -f "MELOZA-AI-2.1-FIXED.zip"
-          test -f "MELOZA-FREE-ENGINE.zip"
-
-      - name: Extract Android Application
-        run: |
-          rm -rf extracted-app
-          mkdir -p extracted-app
-
-          unzip -oq "MELOZA-AI-2.1-FIXED.zip" -d extracted-app
-
-          PROJECT=$(find extracted-app -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
+          PROJECT=$(find extracted -type f \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
             -print -quit)
 
           if [ -z "$PROJECT" ]; then
-            echo "WARNING: Android Gradle project not found."
-            echo "Extracted files:"
-            find extracted-app -maxdepth 4 -type f | head -100
-          else
-            echo "Android project found:"
-            dirname "$PROJECT"
+            echo "Android project not found"
+            find extracted -maxdepth 4 -type f | head -100
+            exit 1
           fi
 
-      - name: Extract Free Music Engine
+          echo "PROJECT_DIR=$(dirname "$PROJECT")" >> "$GITHUB_ENV"
+
+      - name: Extract Free Engine
         run: |
-          rm -rf free-engine
           mkdir -p free-engine
+          unzip -oq MELOZA-FREE-ENGINE.zip -d free-engine
 
-          unzip -oq "MELOZA-FREE-ENGINE.zip" -d free-engine
+      - name: Grant Gradle Permission
+        run: chmod +x "$PROJECT_DIR/gradlew"
 
-          test -f free-engine/MELOZA-FREE-ENGINE/backend/app.py
-
-          echo "Free engine extracted successfully"
-
-      - name: Save Extracted Files
+      - name: Build APK
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd "$PROJECT_DIR"
+          ./gradlew assembleDebug --stacktrace
 
-          git add extracted-app free-engine
-
-          if ! git diff --cached --quiet; then
-            git commit -m "Extract MELOZA app and free engine"
-            git push
-          else
-            echo "No changes to save"
-          fi
-
-      - name: Extraction Result
-        run: |
-          echo "MELOZA EXTRACTION COMPLETED"
-          echo "Application: extracted-app"
-          echo "Music Engine: free-engine"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MELOZA-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
