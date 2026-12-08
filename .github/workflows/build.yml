@@ -14,10 +14,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -28,22 +24,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Check ZIP Files
         run: |
-          test -f "MELOZA-AI-2.2.0-SOURCE.zip"
+          test -f "MELOZA-AI-2.2.0-SOURCE(2).zip"
           test -f "MELOZA-FREE-ENGINE.zip"
-          echo "MELOZA ZIP files found"
+          echo "ZIP files found successfully"
 
       - name: Extract Android Application
         run: |
           mkdir -p extracted-app
-
-          unzip -oq MELOZA-AI-2.2.0-SOURCE.zip -d extracted-app
+          unzip -oq "MELOZA-AI-2.2.0-SOURCE(2).zip" -d extracted-app
 
           PROJECT=$(find extracted-app \
             -type f \
@@ -51,7 +44,7 @@ jobs:
             -print -quit)
 
           if [ -z "$PROJECT" ]; then
-            echo "Android project not found"
+            echo "Android project not found inside ZIP"
             exit 1
           fi
 
@@ -61,43 +54,24 @@ jobs:
       - name: Extract Free Music Engine
         run: |
           mkdir -p free-engine
-          unzip -oq MELOZA-FREE-ENGINE.zip -d free-engine
+          unzip -oq "MELOZA-FREE-ENGINE.zip" -d free-engine
           echo "Free engine extracted"
 
       - name: Check Android Project
         run: |
-          ls -la "$PROJECT_DIR"
-          ls -la "$PROJECT_DIR/app"
-
           test -f "$PROJECT_DIR/build.gradle.kts"
           test -f "$PROJECT_DIR/app/build.gradle.kts"
+          echo "Android project is ready"
 
       - name: Build MELOZA APK
         run: |
           cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
 
-          gradle assembleDebug \
-            --no-daemon \
-            --stacktrace
-
-      - name: Find APK
-        run: |
-          APK=$(find "$PROJECT_DIR" \
-            -type f \
-            -path "*/build/outputs/apk/debug/*.apk" \
-            -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "APK not found"
-            exit 1
-          fi
-
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
-
-      - name: Upload MELOZA APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MELOZA-2.2.0-ANDROID-APK
-          path: ${{ env.APK_PATH }}
+          name: MELOZA-2.2.0-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
