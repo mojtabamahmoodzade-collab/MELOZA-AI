@@ -14,29 +14,33 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-        with:
-          persist-credentials: true
 
       - name: Check ZIP Files
         run: |
-          echo "Checking ZIP files..."
-          ls -lah
-          test -f "MELOZA-AI-2.1-FIXED.zip"
+          test -f "MELOZA-AI-2.2.0-SOURCE.zip"
           test -f "MELOZA-FREE-ENGINE.zip"
 
       - name: Extract Android Application
         run: |
           rm -rf extracted-app
           mkdir -p extracted-app
-          unzip -oq "MELOZA-AI-2.1-FIXED.zip" -d extracted-app
-          echo "Android ZIP extracted"
+
+          unzip -oq \
+            MELOZA-AI-2.2.0-SOURCE.zip \
+            -d extracted-app
+
+          echo "Android source extracted"
 
       - name: Extract Free Music Engine
         run: |
           rm -rf free-engine
           mkdir -p free-engine
-          unzip -oq "MELOZA-FREE-ENGINE.zip" -d free-engine
-          echo "Music engine ZIP extracted"
+
+          unzip -oq \
+            MELOZA-FREE-ENGINE.zip \
+            -d free-engine
+
+          echo "Free engine extracted"
 
       - name: Save Extracted Files
         run: |
@@ -46,8 +50,8 @@ jobs:
           git add extracted-app free-engine
 
           if ! git diff --cached --quiet; then
-            git commit -m "Extract MELOZA app and free engine"
-            git push
+            git commit -m "Update MELOZA 2.2.0 source and free engine"
+            git push origin HEAD:main
           else
             echo "No changes to save"
           fi
@@ -55,5 +59,6 @@ jobs:
       - name: Extraction Result
         run: |
           echo "MELOZA EXTRACTION COMPLETED"
-          find extracted-app -maxdepth 3 -type f | head -30
-          find free-engine -maxdepth 4 -type f | head -30
+
+          find extracted-app -maxdepth 4 -type f | head -40
+          find free-engine -maxdepth 4 -type f | head -40
